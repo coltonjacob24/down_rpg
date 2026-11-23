@@ -29,8 +29,9 @@ type Model struct {
 	output       viewport.Model
 	messages     []string
 
-	floor  *world.Floor
-	player *game.Player
+	floor       *world.Floor
+	player      *game.Player
+	floorNumber int
 
 	mapWidth    int
 	statsWidth  int
@@ -91,11 +92,12 @@ func NewModel() Model {
 	output.SetContent(strings.Join(messages, "\n"))
 
 	return Model{
-		input:    input,
-		output:   output,
-		messages: messages,
-		floor:    floor,
-		player:   player,
+		input:       input,
+		output:      output,
+		messages:    messages,
+		floor:       floor,
+		floorNumber: 1,
+		player:      player,
 	}
 }
 

@@ -51,7 +51,7 @@ func (m Model) View() tea.View {
 
 	statsPanel := renderPanel(
 		"CHARACTER STATS",
-		panels.RenderStats(),
+		panels.RenderStats(m.player, m.floorNumber),
 		m.statsWidth,
 		m.topHeight,
 	)

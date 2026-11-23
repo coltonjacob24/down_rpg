@@ -16,9 +16,25 @@ const (
 	West
 )
 
+// PlayerStats contains the player's current attributes.
+type PlayerStats struct {
+	Health     int
+	MaxHealth  int
+	Thirst     int
+	Hunger     int
+	PowerLevel int
+	Toughness  int
+	Speed      float64
+	Agility    float64
+}
+
 // Player represents the player character in the game world.
 type Player struct {
 	Position world.Position
+	Stats    PlayerStats
+
+	MovesSinceThirstLoss int
+	MovesSinceHungerLoss int
 }
 
 var (
@@ -38,11 +54,20 @@ func NewPlayer(floor *world.Floor) (*Player, error) {
 
 	return &Player{
 		Position: floor.Entrance,
+		Stats: PlayerStats{
+			Health:     100,
+			MaxHealth:  100,
+			Thirst:     100,
+			Hunger:     100,
+			PowerLevel: 1,
+			Toughness:  0,
+			Speed:      1.0,
+			Agility:    1.0,
+		},
 	}, nil
 }
 
 // Move attempts to move the player one tile in the specified direction.
-// It returns true if the player successfully moved.
 func (p *Player) Move(floor *world.Floor, direction Direction) bool {
 	if p == nil || floor == nil {
 		return false
@@ -68,10 +93,24 @@ func (p *Player) Move(floor *world.Floor, direction Direction) bool {
 	}
 
 	p.Position = destination
+	// Update survival needs after successful movement.
+	p.MovesSinceThirstLoss++
+	p.MovesSinceHungerLoss++
+
+	if p.MovesSinceThirstLoss >= 10 {
+		p.Stats.Thirst = max(0, p.Stats.Thirst-1)
+		p.MovesSinceThirstLoss = 0
+	}
+
+	if p.MovesSinceHungerLoss >= 20 {
+		p.Stats.Hunger = max(0, p.Stats.Hunger-1)
+		p.MovesSinceHungerLoss = 0
+	}
+
 	return true
 }
 
-// AtExit reports whether the player is currently standing on the floor exit.
+// AtExit reports whether the player is standing on the floor exit.
 func (p *Player) AtExit(floor *world.Floor) bool {
 	if p == nil || floor == nil {
 		return false
