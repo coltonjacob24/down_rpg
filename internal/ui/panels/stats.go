@@ -52,6 +52,14 @@ func RenderStats(player *game.Player, floorNumber int) string {
 		100,
 		hungerColor(stats.Hunger),
 	))
+	result.WriteString("\n")
+
+	result.WriteString(renderStatBar(
+		"SANITY",
+		stats.Sanity,
+		stats.MaxSanity,
+		sanityColor(),
+	))
 	result.WriteString("\n\n")
 
 	result.WriteString(attributeStyle.Render("ATTRIBUTES"))
@@ -131,4 +139,8 @@ func hungerColor(value int) string {
 	default:
 		return "#FF8585"
 	}
+}
+
+func sanityColor() string {
+	return "#FF4FA3"
 }

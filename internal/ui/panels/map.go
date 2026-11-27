@@ -39,6 +39,8 @@ var (
 func RenderMap(
 	floor *world.Floor,
 	player *game.Player,
+	visible [][]bool,
+	explored [][]bool,
 	width, height int,
 ) string {
 	if floor == nil || width <= 0 || height <= 0 {
@@ -66,18 +68,39 @@ func RenderMap(
 				Y: startY + y,
 			}
 
-			// Display the player without modifying the actual floor.
-			if player != nil && position == player.Position {
-				result.WriteString(playerStyle.Render("@"))
-				continue
-			}
-
 			if !floor.InBounds(position) {
 				result.WriteByte(' ')
 				continue
 			}
 
+			// The player is always visible.
+			if player != nil && position == player.Position {
+				result.WriteString(playerStyle.Render("@"))
+				continue
+			}
+
+			mapX := position.X
+			mapY := position.Y
+
+			// Never explored: completely hidden.
+			if mapY >= len(explored) ||
+				mapX >= len(explored[mapY]) ||
+				!explored[mapY][mapX] {
+				result.WriteByte(' ')
+				continue
+			}
+
 			tile := floor.TileAt(position)
+
+			// Previously explored, but currently dark.
+			if mapY >= len(visible) ||
+				mapX >= len(visible[mapY]) ||
+				!visible[mapY][mapX] {
+				result.WriteString(renderDimTile(tile))
+				continue
+			}
+
+			// Currently visible.
 			result.WriteString(renderTile(tile))
 		}
 
@@ -87,6 +110,27 @@ func RenderMap(
 	}
 
 	return result.String()
+}
+
+// renderDimTile displays previously explored terrain in muted colors.
+func renderDimTile(tile world.Tile) string {
+	dimStyle := lipgloss.NewStyle().
+		Foreground(lipgloss.Color("#454545"))
+
+	switch tile {
+	case world.TileWall:
+		return dimStyle.Render("#")
+	case world.TileFloor, world.TileCorridor:
+		return dimStyle.Render(".")
+	case world.TileDoor:
+		return dimStyle.Render("+")
+	case world.TileEntrance:
+		return dimStyle.Render("<")
+	case world.TileExit:
+		return dimStyle.Render(">")
+	default:
+		return " "
+	}
 }
 
 // renderTile applies the appropriate color to each map tile.

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -95,9 +96,14 @@ func (m *Model) handleMovement(key string) {
 	}
 
 	moved := m.player.Move(m.floor, direction)
+	if moved {
+		m.advanceTime(1)
 
-	if moved && m.player.AtExit(m.floor) {
-		m.transitionFloor()
+		if m.player.AtExit(m.floor) {
+			m.transitionFloor()
+		} else {
+			m.updateVisibility()
+		}
 	}
 }
 
@@ -111,6 +117,8 @@ func (m *Model) resize() {
 
 	m.mapWidth = m.width * 3 / 5
 	m.statsWidth = m.width - m.mapWidth
+
+	m.inventoryHeight = m.topHeight / 3
 
 	m.inputWidth = m.width / 2
 	m.outputWidth = m.width - m.inputWidth
@@ -126,9 +134,9 @@ func (m *Model) resize() {
 func (m *Model) executeCommand(command string) {
 	m.messages = append(m.messages, "> "+command)
 
-	// Developer commands for testing player attributes.
 	parts := strings.Fields(command)
 
+	// Developer commands for testing player attributes.
 	if len(parts) > 0 {
 		switch strings.ToLower(parts[0]) {
 		case "damage", "heal", "thirst", "hunger":
@@ -192,15 +200,40 @@ func (m *Model) executeCommand(command string) {
 		}
 	}
 
-	switch strings.ToLower(command) {
+	// Inspect an item without consuming or modifying it.
+	if len(parts) > 0 && strings.EqualFold(parts[0], "inspect") {
+		if len(parts) < 2 {
+			m.messages = append(m.messages, "Usage: inspect <item>")
+			return
+		}
 
+		itemName := strings.Join(parts[1:], " ")
+		m.inspectItem(itemName)
+		return
+	}
+
+	// Use a consumable inventory item.
+	if len(parts) > 0 && strings.EqualFold(parts[0], "use") {
+		if len(parts) < 2 {
+			m.messages = append(m.messages, "Usage: use <item>")
+			return
+		}
+
+		itemName := strings.Join(parts[1:], " ")
+		m.useItem(itemName)
+		return
+	}
+
+	switch strings.ToLower(command) {
 	case "help":
 		m.messages = append(m.messages,
 			"Available commands:",
-			"  help   - Show available commands",
-			"  look   - Examine your surroundings",
-			"  status - Display character information",
-			"  clear  - Clear the output window",
+			"  help           - Show available commands",
+			"  look           - Examine your surroundings",
+			"  inspect <item> - Examine an inventory item",
+			"  status         - Display character information",
+			"  clear          - Clear the output window",
+			"  use <item>     - Use an inventory item",
 			"",
 			"Movement:",
 			"  Tab    - Switch to movement mode",
@@ -216,6 +249,9 @@ func (m *Model) executeCommand(command string) {
 
 	case "look":
 		if m.player != nil {
+			// Looking around advances in-game time by 2 minutes
+			m.advanceTime(2)
+
 			m.messages = append(m.messages,
 				fmt.Sprintf(
 					"You are at position (%d, %d).",
@@ -241,6 +277,194 @@ func (m *Model) executeCommand(command string) {
 			"Type 'help' for a list of commands.",
 		)
 	}
+}
+
+func (m *Model) inspectItem(itemName string) {
+	if m.player == nil {
+		m.messages = append(m.messages, "Player unavailable.")
+		return
+	}
+
+	itemName = strings.TrimSpace(itemName)
+
+	for itemID, definition := range game.ItemCatalog {
+		if !strings.EqualFold(itemID, itemName) &&
+			!strings.EqualFold(definition.Name, itemName) {
+			continue
+		}
+
+		if m.player.Inventory.Count(itemID) == 0 {
+			m.messages = append(m.messages,
+				fmt.Sprintf("You don't have a %s.", definition.Name),
+			)
+			return
+		}
+
+		m.advanceTime(2)
+
+		m.messages = append(m.messages,
+			"",
+			definition.Name,
+			definition.Description,
+			"",
+		)
+		return
+	}
+
+	m.messages = append(m.messages,
+		fmt.Sprintf("You don't recognize '%s'.", itemName),
+	)
+}
+
+func (m *Model) useItem(itemName string) {
+	if m.player == nil {
+		m.messages = append(m.messages, "Player unavailable.")
+		return
+	}
+
+	itemName = strings.TrimSpace(itemName)
+	itemID := ""
+
+	// Accept either the item's ID or its display name.
+	for id, definition := range game.ItemCatalog {
+		if strings.EqualFold(id, itemName) ||
+			strings.EqualFold(definition.Name, itemName) {
+			itemID = id
+			break
+		}
+	}
+
+	if itemID == "" {
+		m.messages = append(m.messages,
+			fmt.Sprintf("You don't recognize '%s'.", itemName),
+		)
+		return
+	}
+
+	restored, err := m.player.UseItem(itemID)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, game.ErrItemNotOwned):
+			m.messages = append(m.messages,
+				fmt.Sprintf("You don't have a %s.", game.ItemCatalog[itemID].Name),
+			)
+
+		case errors.Is(err, game.ErrItemCannotBeUsed):
+			m.messages = append(m.messages,
+				"You can't use that item right now.",
+			)
+
+		case errors.Is(err, game.ErrNoBenefit):
+			m.messages = append(m.messages,
+				"You don't need to use that item right now.",
+			)
+
+		case errors.Is(err, game.ErrFlashlightBatteryDepleted):
+			m.messages = append(m.messages,
+				"The flashlight won't turn on. Its battery is completely drained.",
+			)
+
+		default:
+			m.messages = append(m.messages,
+				fmt.Sprintf("Something went wrong: %v", err),
+			)
+		}
+		return
+	}
+
+	if itemID != "flashlight" {
+		m.advanceTime(1)
+	}
+
+	// Describe the result of using the item.
+	switch itemID {
+	case "water_bottle":
+		m.messages = append(m.messages,
+			fmt.Sprintf(
+				"You take a few careful drinks. Your thirst eases. (+%d thirst)",
+				restored,
+			),
+		)
+
+	case "snack_bar":
+		m.messages = append(m.messages,
+			fmt.Sprintf(
+				"You eat the snack bar. The hunger begins to fade. (+%d hunger)",
+				restored,
+			),
+		)
+
+	case "first_aid_kit":
+		m.messages = append(m.messages,
+			fmt.Sprintf(
+				"You tend to your injuries. You feel a little better. (+%d health)",
+				restored,
+			),
+		)
+
+	case "flashlight":
+		m.updateVisibility()
+		if m.player.FlashlightOn {
+			m.messages = append(m.messages,
+				"You switch on your flashlight. A narrow beam cuts through the darkness.",
+			)
+		} else {
+			m.messages = append(m.messages,
+				"You switch off your flashlight. The darkness closes in around you.",
+			)
+		}
+	}
+}
+
+func (m *Model) emitWorldSound(sound game.WorldSound) bool {
+	if m.floor == nil || m.player == nil {
+		return false
+	}
+
+	audible, ok := game.AudibleWorldSound(
+		sound,
+		m.floor,
+		m.player.Position,
+	)
+
+	if !ok {
+		return false
+	}
+
+	m.messages = append(m.messages, audible.Message)
+	return true
+}
+
+func (m *Model) randomEnvironmentalSoundPosition() (world.Position, bool) {
+	if m.floor == nil || m.player == nil || m.environmentalRNG == nil {
+		return world.Position{}, false
+	}
+
+	positions := make([]world.Position, 0)
+
+	for y := 0; y < m.floor.Height; y++ {
+		for x := 0; x < m.floor.Width; x++ {
+			position := world.Position{X: x, Y: y}
+
+			if m.floor.TileAt(position) == world.TileWall {
+				continue
+			}
+
+			if position == m.player.Position {
+				continue
+			}
+
+			positions = append(positions, position)
+		}
+	}
+
+	if len(positions) == 0 {
+		return world.Position{}, false
+	}
+
+	index := m.environmentalRNG.Intn(len(positions))
+	return positions[index], true
 }
 
 func (m *Model) refreshOutput() {
@@ -282,12 +506,20 @@ func (m *Model) transitionFloor() {
 
 	// Carry the player's stats and survival progress into the new floor.
 	nextPlayer.Stats = m.player.Stats
+	nextPlayer.Inventory = m.player.Inventory
 	nextPlayer.MovesSinceThirstLoss = m.player.MovesSinceThirstLoss
 	nextPlayer.MovesSinceHungerLoss = m.player.MovesSinceHungerLoss
+	nextPlayer.FlashlightOn = m.player.FlashlightOn
+	nextPlayer.FlashlightBattery = m.player.FlashlightBattery
+	nextPlayer.FlashlightDrainProgress = m.player.FlashlightDrainProgress
+	nextPlayer.SanityDrainProgress = m.player.SanityDrainProgress
 
 	m.floor = nextFloor
 	m.player = nextPlayer
 	m.floorNumber++
+	m.visible = nil
+	m.explored = nil
+	m.updateVisibility()
 
 	// Keep the narrative deliberately ambiguous.
 	m.messages = append(m.messages,

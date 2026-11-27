@@ -22,6 +22,8 @@ type PlayerStats struct {
 	MaxHealth  int
 	Thirst     int
 	Hunger     int
+	Sanity     int
+	MaxSanity  int
 	PowerLevel int
 	Toughness  int
 	Speed      float64
@@ -30,8 +32,15 @@ type PlayerStats struct {
 
 // Player represents the player character in the game world.
 type Player struct {
-	Position world.Position
-	Stats    PlayerStats
+	Position  world.Position
+	Stats     PlayerStats
+	Inventory Inventory
+
+	FlashlightOn            bool
+	FlashlightBattery       int
+	FlashlightDrainProgress int
+
+	SanityDrainProgress int
 
 	MovesSinceThirstLoss int
 	MovesSinceHungerLoss int
@@ -59,11 +68,16 @@ func NewPlayer(floor *world.Floor) (*Player, error) {
 			MaxHealth:  100,
 			Thirst:     100,
 			Hunger:     100,
+			Sanity:     100,
+			MaxSanity:  100,
 			PowerLevel: 1,
 			Toughness:  0,
 			Speed:      1.0,
 			Agility:    1.0,
 		},
+		Inventory:         NewStartingInventory(),
+		FlashlightOn:      false,
+		FlashlightBattery: 100,
 	}, nil
 }
 

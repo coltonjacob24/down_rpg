@@ -26,15 +26,8 @@ func (m Model) View() tea.View {
 		)
 	}
 
-	// Calculate panel dimensions.
-	//topHeight := m.height * 2 / 3
-	//bottomHeight := m.height - topHeight
-
-	//topLeftWidth := m.width * 3 / 5
-	//topRightWidth := m.width - topLeftWidth
-
-	//bottomLeftWidth := m.width / 2
-	//bottomRightWidth := m.width - bottomLeftWidth
+	// Calculate the right-column panel heights.
+	statsHeight := m.topHeight - m.inventoryHeight
 
 	// Render individual panels.
 	mapPanel := renderPanel(
@@ -42,6 +35,8 @@ func (m Model) View() tea.View {
 		panels.RenderMap(
 			m.floor,
 			m.player,
+			m.visible,
+			m.explored,
 			m.mapWidth-4,
 			m.topHeight-4,
 		),
@@ -53,7 +48,14 @@ func (m Model) View() tea.View {
 		"CHARACTER STATS",
 		panels.RenderStats(m.player, m.floorNumber),
 		m.statsWidth,
-		m.topHeight,
+		statsHeight,
+	)
+
+	inventoryPanel := renderPanel(
+		"INVENTORY",
+		panels.RenderInventory(m.player),
+		m.statsWidth,
+		m.inventoryHeight,
 	)
 
 	inputPanel := renderPanel(
@@ -70,11 +72,18 @@ func (m Model) View() tea.View {
 		m.bottomHeight,
 	)
 
+	// Compose the right column.
+	rightColumn := lipgloss.JoinVertical(
+		lipgloss.Left,
+		statsPanel,
+		inventoryPanel,
+	)
+
 	// Compose the top row.
 	topRow := lipgloss.JoinHorizontal(
 		lipgloss.Top,
 		mapPanel,
-		statsPanel,
+		rightColumn,
 	)
 
 	// Compose the bottom row.
@@ -84,7 +93,6 @@ func (m Model) View() tea.View {
 		outputPanel,
 	)
 
-	// Compose the complete interface.
 	screen := lipgloss.JoinVertical(
 		lipgloss.Left,
 		topRow,

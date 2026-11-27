@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math/rand"
 	"strings"
 	"time"
 
@@ -29,17 +30,29 @@ type Model struct {
 	output       viewport.Model
 	messages     []string
 
-	floor       *world.Floor
-	player      *game.Player
-	floorNumber int
+	floor                  *world.Floor
+	player                 *game.Player
+	floorNumber            int
+	auditoryScheduler      *game.AuditoryScheduler
+	auditoryRNG            *rand.Rand
+	auditoryCycle          *game.AuditoryEventCycle
+	environmentalScheduler *game.EnvironmentalSoundScheduler
+	environmentalRNG       *rand.Rand
+	environmentalCycle     *game.EnvironmentalSoundCycle
+
+	elapsedMinutes int
 
 	mapWidth    int
 	statsWidth  int
 	inputWidth  int
 	outputWidth int
 
-	topHeight    int
-	bottomHeight int
+	topHeight       int
+	bottomHeight    int
+	inventoryHeight int
+
+	visible  [][]bool
+	explored [][]bool
 }
 
 func NewModel() Model {
@@ -91,14 +104,24 @@ func NewModel() Model {
 
 	output.SetContent(strings.Join(messages, "\n"))
 
-	return Model{
-		input:       input,
-		output:      output,
-		messages:    messages,
-		floor:       floor,
-		floorNumber: 1,
-		player:      player,
+	model := Model{
+		input:                  input,
+		output:                 output,
+		messages:               messages,
+		floor:                  floor,
+		floorNumber:            1,
+		player:                 player,
+		auditoryScheduler:      game.NewAuditoryScheduler(),
+		auditoryRNG:            rand.New(rand.NewSource(time.Now().UnixNano())),
+		auditoryCycle:          game.NewAuditoryEventCycle(),
+		environmentalScheduler: game.NewEnvironmentalSoundScheduler(),
+		environmentalRNG:       rand.New(rand.NewSource(time.Now().UnixNano())),
+		environmentalCycle:     game.NewEnvironmentalSoundCycle(),
 	}
+
+	model.updateVisibility()
+
+	return model
 }
 
 func (m Model) Init() tea.Cmd {
