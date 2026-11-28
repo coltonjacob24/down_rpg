@@ -7,10 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/coltonjacob24/down_rpg/internal/game"
 	"github.com/coltonjacob24/down_rpg/internal/game/world"
+	"github.com/coltonjacob24/down_rpg/internal/screen"
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -24,10 +26,105 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		key := strings.ToLower(msg.String())
 
-		switch key {
-		case "ctrl+c":
+		if key == "ctrl+c" {
 			return m, tea.Quit
+		}
 
+		// Main menu input.
+		if m.screen == MainMenu {
+			optionCount := len(mainMenuOptions)
+
+			if optionCount == 0 {
+				return m, nil
+			}
+
+			switch key {
+			case "up", "w":
+				m.menuSelection = (m.menuSelection - 1 + optionCount) % optionCount
+
+			case "down", "s":
+				m.menuSelection = (m.menuSelection + 1) % optionCount
+
+			case "enter":
+				switch mainMenuOptions[m.menuSelection] {
+				case "New Game":
+					m.startNewGame()
+
+				case "Character":
+					m.screen = CharacterSelect
+
+				case "Quit":
+					return m, tea.Quit
+				}
+			}
+
+			return m, nil
+		}
+
+		// Custom character input.
+		if m.screen == CustomCharacter {
+			switch key {
+			case "esc":
+				m.customCharacterInput.Blur()
+				m.customCharacterError = ""
+				m.screen = CharacterSelect
+				return m, nil
+
+			case "enter":
+				value := m.customCharacterInput.Value()
+
+				if len(value) != 1 || value[0] < 33 || value[0] > 126 {
+					m.customCharacterError = "Enter one printable ASCII character."
+					return m, nil
+				}
+
+				m.selectedCharacterIcon = value
+				m.customCharacterInput.Blur()
+				m.customCharacterError = ""
+				m.screen = MainMenu
+				return m, nil
+			}
+
+			var cmd tea.Cmd
+			m.customCharacterInput, cmd = m.customCharacterInput.Update(msg)
+
+			return m, cmd
+		}
+
+		// Character selection input.
+		if m.screen == CharacterSelect {
+			optionCount := len(screen.CharacterOptions)
+
+			if optionCount == 0 {
+				return m, nil
+			}
+
+			switch key {
+			case "up", "w":
+				m.characterSelection = (m.characterSelection - 1 + optionCount) % optionCount
+
+			case "down", "s":
+				m.characterSelection = (m.characterSelection + 1) % optionCount
+
+			case "enter":
+				if m.characterSelection == optionCount-1 {
+					m.customCharacterInput.Reset()
+					m.customCharacterInput.Focus()
+					m.screen = CustomCharacter
+					return m, textinput.Blink
+				}
+
+				m.selectedCharacterIcon = screen.CharacterOptions[m.characterSelection].Icon
+				m.screen = MainMenu
+
+			case "esc":
+				m.screen = MainMenu
+			}
+
+			return m, nil
+		}
+
+		switch key {
 		case "tab":
 			if m.movementMode {
 				m.movementMode = false
@@ -506,6 +603,7 @@ func (m *Model) transitionFloor() {
 
 	// Carry the player's stats and survival progress into the new floor.
 	nextPlayer.Stats = m.player.Stats
+	nextPlayer.Icon = m.player.Icon
 	nextPlayer.Inventory = m.player.Inventory
 	nextPlayer.MovesSinceThirstLoss = m.player.MovesSinceThirstLoss
 	nextPlayer.MovesSinceHungerLoss = m.player.MovesSinceHungerLoss
@@ -516,6 +614,9 @@ func (m *Model) transitionFloor() {
 
 	m.floor = nextFloor
 	m.player = nextPlayer
+	m.entities = game.NewFloorEntities()
+	m.entities.NPCs = game.SpawnNPCs(nextFloor)
+	m.entities.Enemies = game.SpawnEnemies(nextFloor, m.entities.NPCs)
 	m.floorNumber++
 	m.visible = nil
 	m.explored = nil

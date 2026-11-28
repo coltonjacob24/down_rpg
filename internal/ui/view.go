@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 
+	"github.com/coltonjacob24/down_rpg/internal/screen"
 	"github.com/coltonjacob24/down_rpg/internal/ui/panels"
 
 	tea "charm.land/bubbletea/v2"
@@ -12,6 +13,53 @@ import (
 func (m Model) View() tea.View {
 	if !m.ready {
 		return tea.NewView("Initializing RPG...")
+	}
+
+	if m.screen == MainMenu {
+		view := tea.NewView(
+			screen.RenderMainMenu(
+				m.width,
+				m.height,
+				mainMenuOptions,
+				m.menuSelection,
+			),
+		)
+		view.AltScreen = true
+		return view
+	}
+
+	if m.screen == CharacterSelect {
+		view := tea.NewView(
+			screen.RenderCharacterSelect(
+				m.width,
+				m.height,
+				m.characterSelection,
+			),
+		)
+		view.AltScreen = true
+		return view
+	}
+
+	if m.screen == CustomCharacter {
+		content := "CUSTOM CHARACTER\n\nEnter one printable ASCII character:\n\n" +
+			m.customCharacterInput.View() +
+			"\n\nPress Enter to confirm • Esc to cancel"
+
+		if m.customCharacterError != "" {
+			content += "\n\n" + warningStyle.Render(m.customCharacterError)
+		}
+
+		view := tea.NewView(
+			lipgloss.Place(
+				m.width,
+				m.height,
+				lipgloss.Center,
+				lipgloss.Center,
+				content,
+			),
+		)
+		view.AltScreen = true
+		return view
 	}
 
 	if m.width < minWidth || m.height < minHeight {
@@ -35,6 +83,7 @@ func (m Model) View() tea.View {
 		panels.RenderMap(
 			m.floor,
 			m.player,
+			m.entities,
 			m.visible,
 			m.explored,
 			m.mapWidth-4,

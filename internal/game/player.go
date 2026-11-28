@@ -33,6 +33,7 @@ type PlayerStats struct {
 // Player represents the player character in the game world.
 type Player struct {
 	Position  world.Position
+	Icon      string
 	Stats     PlayerStats
 	Inventory Inventory
 
@@ -63,6 +64,7 @@ func NewPlayer(floor *world.Floor) (*Player, error) {
 
 	return &Player{
 		Position: floor.Entrance,
+		Icon:     "@",
 		Stats: PlayerStats{
 			Health:     100,
 			MaxHealth:  100,

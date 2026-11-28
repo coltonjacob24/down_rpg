@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"fmt"
 	"math/rand"
-	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
@@ -19,7 +17,29 @@ const (
 	minHeight = 20
 )
 
+type Screen int
+
+const (
+	MainMenu Screen = iota
+	CharacterSelect
+	CustomCharacter
+	Playing
+)
+
+var mainMenuOptions = []string{
+	"New Game",
+	"Character",
+	"Quit",
+}
+
 type Model struct {
+	screen                Screen
+	menuSelection         int
+	characterSelection    int
+	selectedCharacterIcon string
+	customCharacterInput  textinput.Model
+	customCharacterError  string
+
 	width  int
 	height int
 
@@ -32,6 +52,7 @@ type Model struct {
 
 	floor                  *world.Floor
 	player                 *game.Player
+	entities               *game.FloorEntities
 	floorNumber            int
 	auditoryScheduler      *game.AuditoryScheduler
 	auditoryRNG            *rand.Rand
@@ -56,6 +77,12 @@ type Model struct {
 }
 
 func NewModel() Model {
+	customInput := textinput.New()
+	customInput.Placeholder = "Enter one ASCII character"
+	customInput.Prompt = ">"
+	customInput.SetWidth(5)
+	customInput.CharLimit = 1
+
 	input := textinput.New()
 	input.Placeholder = "Enter a command... (Tab for movement)"
 	input.Prompt = "> "
@@ -69,48 +96,18 @@ func NewModel() Model {
 
 	output.SoftWrap = true
 
-	messages := []string{
-		"Welcome to Down.",
-		"",
-		"You awaken in the darkness of the underground.",
-		"Find your way through the caverns.",
-		"",
-		"Type 'help' to see available commands.",
-		"Press Tab to switch between commands and movement.",
-	}
-
-	// Generate the initial dungeon floor.
-	config := world.DefaultGeneratorConfig()
-
-	generator, err := world.NewGenerator(config)
-	if err != nil {
-		messages = append(messages, fmt.Sprintf("World generation error: %v", err))
-	}
-
-	var floor *world.Floor
-	var player *game.Player
-
-	if generator != nil {
-		floor, err = generator.Generate(time.Now().UnixNano())
-		if err != nil {
-			messages = append(messages, fmt.Sprintf("Floor generation error: %v", err))
-		} else {
-			player, err = game.NewPlayer(floor)
-			if err != nil {
-				messages = append(messages, fmt.Sprintf("Player initialization error: %v", err))
-			}
-		}
-	}
-
-	output.SetContent(strings.Join(messages, "\n"))
+	messages := []string{}
 
 	model := Model{
+		screen:                 MainMenu,
+		menuSelection:          0,
+		characterSelection:     0,
+		selectedCharacterIcon:  "@",
+		customCharacterInput:   customInput,
 		input:                  input,
 		output:                 output,
 		messages:               messages,
-		floor:                  floor,
 		floorNumber:            1,
-		player:                 player,
 		auditoryScheduler:      game.NewAuditoryScheduler(),
 		auditoryRNG:            rand.New(rand.NewSource(time.Now().UnixNano())),
 		auditoryCycle:          game.NewAuditoryEventCycle(),
@@ -118,8 +115,6 @@ func NewModel() Model {
 		environmentalRNG:       rand.New(rand.NewSource(time.Now().UnixNano())),
 		environmentalCycle:     game.NewEnvironmentalSoundCycle(),
 	}
-
-	model.updateVisibility()
 
 	return model
 }

@@ -34,11 +34,40 @@ var (
 
 	corridorStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("#9B927F"))
+
+	shroomieStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#90EE90")).
+			Bold(true)
+
+	molekinStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#C4A484")).
+			Bold(true)
+
+	cavecrawlerStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("#A855F7")).
+				Bold(true)
+
+	abyssalStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#3498DB")).
+			Bold(true)
+
+	brawnStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#2455A4")).
+			Bold(true)
+
+	stalkerStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#C8A2C8")).
+			Bold(true)
+
+	bossStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FF4040")).
+			Bold(true)
 )
 
 func RenderMap(
 	floor *world.Floor,
 	player *game.Player,
+	entities *game.FloorEntities,
 	visible [][]bool,
 	explored [][]bool,
 	width, height int,
@@ -75,7 +104,12 @@ func RenderMap(
 
 			// The player is always visible.
 			if player != nil && position == player.Position {
-				result.WriteString(playerStyle.Render("@"))
+				icon := player.Icon
+				if icon == "" {
+					icon = "@"
+				}
+
+				result.WriteString(playerStyle.Render(icon))
 				continue
 			}
 
@@ -100,6 +134,12 @@ func RenderMap(
 				continue
 			}
 
+			// Currently visible: render entities before terrain.
+			if icon, found := renderEntity(entities, position); found {
+				result.WriteString(icon)
+				continue
+			}
+
 			// Currently visible.
 			result.WriteString(renderTile(tile))
 		}
@@ -110,6 +150,46 @@ func RenderMap(
 	}
 
 	return result.String()
+}
+
+// renderEntity displays an NPC or enemy at the given position.
+func renderEntity(
+	entities *game.FloorEntities,
+	position world.Position,
+) (string, bool) {
+	if entities == nil {
+		return "", false
+	}
+
+	for _, npc := range entities.NPCs {
+		if npc.Position == position {
+			switch npc.Type {
+			case game.NPCShroomie:
+				return shroomieStyle.Render(npc.Icon()), true
+			case game.NPCMolekin:
+				return molekinStyle.Render(npc.Icon()), true
+			}
+		}
+	}
+
+	for _, enemy := range entities.Enemies {
+		if enemy.Position == position {
+			switch enemy.Type {
+			case game.EnemyCavecrawler:
+				return cavecrawlerStyle.Render(enemy.Icon()), true
+			case game.EnemyAbyssal:
+				return abyssalStyle.Render(enemy.Icon()), true
+			case game.EnemyBrawn:
+				return brawnStyle.Render(enemy.Icon()), true
+			case game.EnemyStalker:
+				return stalkerStyle.Render(enemy.Icon()), true
+			case game.EnemyBoss:
+				return bossStyle.Render(enemy.Icon()), true
+			}
+		}
+	}
+
+	return "", false
 }
 
 // renderDimTile displays previously explored terrain in muted colors.
