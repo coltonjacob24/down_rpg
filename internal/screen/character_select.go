@@ -14,7 +14,7 @@ type CharacterOption struct {
 var CharacterOptions = []CharacterOption{
 	{Name: "Default", Icon: "@"},
 	{Name: "Ampersand", Icon: "&"},
-	{Name: "Zero", Icon: "$"},
+	{Name: "Dollar", Icon: "$"},
 	{Name: "Custom Character", Icon: "+"},
 }
 

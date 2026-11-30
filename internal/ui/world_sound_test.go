@@ -115,7 +115,7 @@ func TestRandomEnvironmentalSoundPositionReturnsValidPosition(t *testing.T) {
 		environmentalRNG: rand.New(rand.NewSource(42)),
 	}
 
-	position, ok := model.randomEnvironmentalSoundPosition()
+	position, ok := model.randomEnvironmentalSoundPosition(5)
 	if !ok {
 		t.Fatal("expected a valid environmental sound position")
 	}
@@ -157,7 +157,7 @@ func TestRandomEnvironmentalSoundPositionNeverSelectsWallOrPlayer(t *testing.T) 
 	}
 
 	for i := 0; i < 1000; i++ {
-		position, ok := model.randomEnvironmentalSoundPosition()
+		position, ok := model.randomEnvironmentalSoundPosition(5)
 		if !ok {
 			t.Fatal("expected a valid position")
 		}
@@ -197,7 +197,7 @@ func TestRandomEnvironmentalSoundPositionNoValidPosition(t *testing.T) {
 		environmentalRNG: rand.New(rand.NewSource(42)),
 	}
 
-	position, ok := model.randomEnvironmentalSoundPosition()
+	position, ok := model.randomEnvironmentalSoundPosition(5)
 	if ok {
 		t.Fatalf("expected no valid position, got %v", position)
 	}

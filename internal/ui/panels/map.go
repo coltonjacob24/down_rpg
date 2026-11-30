@@ -62,6 +62,14 @@ var (
 	bossStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("#FF4040")).
 			Bold(true)
+
+	coinStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FFD700")).
+			Bold(true)
+
+	chestStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#5C4033")).
+			Bold(true)
 )
 
 func RenderMap(
@@ -186,6 +194,18 @@ func renderEntity(
 			case game.EnemyBoss:
 				return bossStyle.Render(enemy.Icon()), true
 			}
+		}
+	}
+
+	for _, coin := range entities.Coins {
+		if coin.Position == position {
+			return coinStyle.Render("0"), true
+		}
+	}
+
+	for _, chest := range entities.Chests {
+		if chest.Position == position {
+			return chestStyle.Render("="), true
 		}
 	}
 

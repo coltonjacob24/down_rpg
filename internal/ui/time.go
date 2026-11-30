@@ -31,6 +31,10 @@ func (m *Model) advanceTime(minutes int) {
 		if m.auditoryScheduler.Advance(minutes, tier) {
 			if event, ok := m.auditoryCycle.Next(tier, m.auditoryRNG); ok {
 				m.messages = append(m.messages, event.Message)
+
+				if m.audioManager != nil {
+					m.audioManager.PlayPsychological(event.ID)
+				}
 			}
 		}
 	}
@@ -42,8 +46,16 @@ func (m *Model) advanceTime(minutes int) {
 
 		if m.environmentalScheduler.Advance(minutes, m.environmentalRNG) {
 			if sound, ok := m.environmentalCycle.Next(m.environmentalRNG); ok {
-				if position, valid := m.randomEnvironmentalSoundPosition(); valid {
-					m.emitWorldSound(sound.WorldSoundAt(position))
+				if position, valid := m.randomEnvironmentalSoundPosition(sound.Volume); valid {
+					worldSound := sound.WorldSoundAt(position)
+
+					if m.emitWorldSound(worldSound) && m.audioManager != nil {
+						dx := position.X - m.player.Position.X
+						dy := position.Y - m.player.Position.Y
+						distance := absInt(dx) + absInt(dy)
+
+						m.audioManager.PlayEnvironment(sound.ID, distance, dx)
+					}
 				}
 			}
 		}

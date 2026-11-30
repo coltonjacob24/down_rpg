@@ -41,6 +41,11 @@ func (m *Model) startNewGame() {
 	m.entities = game.NewFloorEntities()
 	m.entities.NPCs = game.SpawnNPCs(floor)
 	m.entities.Enemies = game.SpawnEnemies(floor, m.entities.NPCs)
+	m.entities.Coins, m.entities.Chests = game.SpawnCoinsAndChests(
+		floor,
+		m.entities.NPCs,
+		m.entities.Enemies,
+	)
 	m.floorNumber = 1
 	m.elapsedMinutes = 0
 	m.visible = nil
@@ -58,4 +63,9 @@ func (m *Model) startNewGame() {
 	m.refreshOutput()
 
 	m.screen = Playing
+
+	// Start continuous cave ambience for the new game.
+	if m.audioManager != nil {
+		m.audioManager.PlayAmbient("ambient_music_ominous")
+	}
 }

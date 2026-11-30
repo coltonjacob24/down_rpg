@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/coltonjacob24/down_rpg/internal/audio"
 	"github.com/coltonjacob24/down_rpg/internal/game"
 	"github.com/coltonjacob24/down_rpg/internal/game/world"
 )
@@ -60,6 +61,7 @@ type Model struct {
 	environmentalScheduler *game.EnvironmentalSoundScheduler
 	environmentalRNG       *rand.Rand
 	environmentalCycle     *game.EnvironmentalSoundCycle
+	audioManager           *audio.Manager
 
 	elapsedMinutes int
 
@@ -114,6 +116,7 @@ func NewModel() Model {
 		environmentalScheduler: game.NewEnvironmentalSoundScheduler(),
 		environmentalRNG:       rand.New(rand.NewSource(time.Now().UnixNano())),
 		environmentalCycle:     game.NewEnvironmentalSoundCycle(),
+		audioManager:           audio.NewManager("assets/audio"),
 	}
 
 	return model
@@ -121,4 +124,13 @@ func NewModel() Model {
 
 func (m Model) Init() tea.Cmd {
 	return textinput.Blink
+}
+
+// Close releases audio resources after Bubble Tea exits.
+func (m Model) Close() error {
+	if m.audioManager == nil {
+		return nil
+	}
+
+	return m.audioManager.Close()
 }

@@ -533,8 +533,9 @@ func (m *Model) emitWorldSound(sound game.WorldSound) bool {
 	return true
 }
 
-func (m *Model) randomEnvironmentalSoundPosition() (world.Position, bool) {
-	if m.floor == nil || m.player == nil || m.environmentalRNG == nil {
+func (m *Model) randomEnvironmentalSoundPosition(volume int) (world.Position, bool) {
+	if m.floor == nil || m.player == nil ||
+		m.environmentalRNG == nil || volume <= 0 {
 		return world.Position{}, false
 	}
 
@@ -544,15 +545,19 @@ func (m *Model) randomEnvironmentalSoundPosition() (world.Position, bool) {
 		for x := 0; x < m.floor.Width; x++ {
 			position := world.Position{X: x, Y: y}
 
-			if m.floor.TileAt(position) == world.TileWall {
-				continue
-			}
-
 			if position == m.player.Position {
 				continue
 			}
 
-			positions = append(positions, position)
+			sound := game.WorldSound{
+				Source:   game.WorldSoundEnvironment,
+				Position: position,
+				Volume:   volume,
+			}
+
+			if sound.CanHear(m.floor, m.player.Position) {
+				positions = append(positions, position)
+			}
 		}
 	}
 
@@ -617,6 +622,11 @@ func (m *Model) transitionFloor() {
 	m.entities = game.NewFloorEntities()
 	m.entities.NPCs = game.SpawnNPCs(nextFloor)
 	m.entities.Enemies = game.SpawnEnemies(nextFloor, m.entities.NPCs)
+	m.entities.Coins, m.entities.Chests = game.SpawnCoinsAndChests(
+		nextFloor,
+		m.entities.NPCs,
+		m.entities.Enemies,
+	)
 	m.floorNumber++
 	m.visible = nil
 	m.explored = nil

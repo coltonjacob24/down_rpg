@@ -3,8 +3,8 @@ package game
 import "math/rand"
 
 const (
-	EnvironmentalSoundMinInterval = 15
-	EnvironmentalSoundMaxInterval = 30
+	EnvironmentalSoundMinInterval = 40
+	EnvironmentalSoundMaxInterval = 80
 )
 
 // EnvironmentalSoundScheduler controls when genuine environmental

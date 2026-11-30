@@ -158,3 +158,87 @@ func TestEntitySpawningIsDeterministic(t *testing.T) {
 		t.Error("enemy spawning is not deterministic")
 	}
 }
+
+func TestSpawnCoinsAndChestsUseValidPositions(t *testing.T) {
+	floor := generateEntityTestFloor(t)
+
+	npcs := SpawnNPCs(floor)
+	enemies := SpawnEnemies(floor, npcs)
+	coins, chests := SpawnCoinsAndChests(floor, npcs, enemies)
+
+	if len(coins) < 2 || len(coins) > 5 {
+		t.Errorf("expected 2–5 coins, got %d", len(coins))
+	}
+
+	if len(chests) > 2 {
+		t.Errorf("expected 0–2 chests, got %d", len(chests))
+	}
+
+	occupied := make(map[world.Position]string)
+
+	for _, npc := range npcs {
+		occupied[npc.Position] = "NPC"
+	}
+
+	for _, enemy := range enemies {
+		occupied[enemy.Position] = "Enemy"
+	}
+
+	for _, coin := range coins {
+		if !floor.InBounds(coin.Position) {
+			t.Errorf("coin spawned out of bounds at %+v", coin.Position)
+		}
+
+		if floor.TileAt(coin.Position) != world.TileFloor {
+			t.Errorf("coin spawned on invalid tile at %+v", coin.Position)
+		}
+
+		if positionInProtectedRoom(floor, coin.Position) {
+			t.Errorf("coin spawned in entrance or exit room at %+v", coin.Position)
+		}
+
+		if previous, exists := occupied[coin.Position]; exists {
+			t.Errorf("coin at %+v overlaps with %s", coin.Position, previous)
+		}
+
+		occupied[coin.Position] = "Coin"
+	}
+
+	for _, chest := range chests {
+		if !floor.InBounds(chest.Position) {
+			t.Errorf("chest spawned out of bounds at %+v", chest.Position)
+		}
+
+		if floor.TileAt(chest.Position) != world.TileFloor {
+			t.Errorf("chest spawned on invalid tile at %+v", chest.Position)
+		}
+
+		if positionInProtectedRoom(floor, chest.Position) {
+			t.Errorf("chest spawned in entrance or exit room at %+v", chest.Position)
+		}
+
+		if previous, exists := occupied[chest.Position]; exists {
+			t.Errorf("chest at %+v overlaps with %s", chest.Position, previous)
+		}
+
+		occupied[chest.Position] = "Chest"
+	}
+}
+
+func TestLootSpawningIsDeterministic(t *testing.T) {
+	floor := generateEntityTestFloor(t)
+
+	npcs := SpawnNPCs(floor)
+	enemies := SpawnEnemies(floor, npcs)
+
+	firstCoins, firstChests := SpawnCoinsAndChests(floor, npcs, enemies)
+	secondCoins, secondChests := SpawnCoinsAndChests(floor, npcs, enemies)
+
+	if !reflect.DeepEqual(firstCoins, secondCoins) {
+		t.Error("coin spawning is not deterministic")
+	}
+
+	if !reflect.DeepEqual(firstChests, secondChests) {
+		t.Error("chest spawning is not deterministic")
+	}
+}
